@@ -60,9 +60,16 @@ public class JwtService {
         return extractAllClaims(token).get(claimName, String.class);
     }
 
-    // Parsira i verifikuje JWT token koristeci server secret
-    // Baca izuzetak ako je potpis nevalidan, token izmenjen ili malformiran —
-    // cime je spreceno prihvatanje falsifikovanih tokena
+    // POPRAVKA RANJIVOSTI:
+    // Ranija implementacija je samo Base64 dekodovala payload deo tokena bez ikakve
+    // verifikacije potpisa, sto je napadacu omogucavalo da:
+    //   1. Izmeni payload (npr. promeni "sub" u email drugog korisnika)
+    //   2. Potpise token proizvoljnim secret-om (ili uopste ne proveri potpis)
+    //   3. Sistem bi prihvatio takav token kao validan
+    //
+    // Ispravka: koristi se Jwts.parserBuilder() sa server secret-om koji verifikuje
+    // HMAC potpis pre nego sto se claims uopste procitaju. Ako potpis ne odgovara,
+    // baca se SignatureException i zahtev se odbija.
     private Claims extractAllClaims(String token) {
         return Jwts.parserBuilder()
                 .setSigningKey(getSignInKey())  // verifikacija HMAC potpisa
